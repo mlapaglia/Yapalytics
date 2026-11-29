@@ -37,12 +37,12 @@ async function openFamily(page) {
   await expect(page.locator('#familyResults')).toBeVisible();
 }
 
-test.describe('family tree: finding names', () => {
+test.describe('spec 029 family tree: finding names', () => {
   test.beforeEach(async ({ page }) => {
     await loadFiles(page, FILES);
   });
 
-  test('the Family tab asks for a conversation, and its button opens the family tree', async ({ page }) => {
+  test('AC1: the Family tab asks for a conversation, and its button opens the family tree', async ({ page }) => {
     await page.click('#tabList [data-panel="sec-family"]');
     await expect(page.locator('#familyTabNote')).toHaveText('Pick a conversation above to see the people it mentions.');
     await expect(page.locator('#familyBtn')).toBeDisabled();
@@ -51,7 +51,7 @@ test.describe('family tree: finding names', () => {
     await openFamily(page);
   });
 
-  test('shows progress while it searches, then the names, family words and everyday words found', async ({ page }) => {
+  test('AC2: shows progress while it searches, then the names, family words and everyday words found', async ({ page }) => {
     const requests = [];
     page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1')) requests.push(r.url()); });
     // Hold the name list back, so the status can be seen.
@@ -83,7 +83,7 @@ test.describe('family tree: finding names', () => {
     expect(requests).toEqual([]);
   });
 
-  test('opening a name shows the messages that mention it, and a date shows that day', async ({ page }) => {
+  test('AC8: opening a name shows the messages that mention it, and a date shows that day', async ({ page }) => {
     await pickConversation(page);
     await openFamily(page);
     await row(page, 'Sarah').locator('.family-toggle').click();
@@ -97,7 +97,7 @@ test.describe('family tree: finding names', () => {
     await expect(page.locator('#sec-messages')).toBeVisible();
   });
 
-  test('the filter narrows the list, and opening it again keeps the result', async ({ page }) => {
+  test('AC9: the filter narrows the list, and opening it again keeps the result', async ({ page }) => {
     await pickConversation(page);
     await openFamily(page);
     await page.fill('#familyFilter', 'jenn');
@@ -110,14 +110,14 @@ test.describe('family tree: finding names', () => {
   });
 });
 
-test.describe('family tree: curating the list', () => {
+test.describe('spec 029 family tree: curating the list', () => {
   test.beforeEach(async ({ page }) => {
     await loadFiles(page, FILES);
     await pickConversation(page);
     await openFamily(page);
   });
 
-  test('confirming a name and setting aside a word are saved in this browser, without message text', async ({ page }) => {
+  test('AC10: confirming a name and setting aside a word are saved in this browser, without message text', async ({ page }) => {
     await row(page, 'Sarah').getByRole('button', { name: '✓ Name' }).click();
     await expect(row(page, 'Sarah', section(page, 'People'))).toBeVisible();
     await page.locator('.family-everyday > summary').click();
@@ -139,7 +139,7 @@ test.describe('family tree: curating the list', () => {
     await expect(page.locator('.family-removed')).toBeHidden();
   });
 
-  test('a suggestion groups a nickname with its name; renaming and taking one out work', async ({ page }) => {
+  test('AC12, AC14: a suggestion groups a nickname with its name; renaming and taking one out work', async ({ page }) => {
     const suggestion = page.locator('.family-suggestion').filter({ hasText: 'Mike' });
     await expect(suggestion).toContainText('nickname');
     await suggestion.getByRole('button', { name: 'Same person' }).click();
@@ -159,7 +159,7 @@ test.describe('family tree: curating the list', () => {
     await expect(row(page, 'Michael', people)).toBeVisible();
   });
 
-  test('ticked names group as one person, or are marked as not names', async ({ page }) => {
+  test('AC11: ticked names group as one person, or are marked as not names', async ({ page }) => {
     await row(page, 'Sarah').locator('.family-pick').check();
     await row(page, 'Jennifer').locator('.family-pick').check();
     await expect(page.locator('#familyBulk')).toContainText('2 selected');
@@ -172,7 +172,7 @@ test.describe('family tree: curating the list', () => {
     await expect(page.locator('#familyBulk')).toBeHidden();
   });
 
-  test('a misspelling can be someone else, and a nickname the list missed can be added', async ({ page }) => {
+  test('AC14: a misspelling can be someone else, and a nickname the list missed can be added', async ({ page }) => {
     const jennifer = row(page, 'Jennifer');
     await jennifer.locator('.family-toggle').click();
     await jennifer.getByRole('button', { name: 'jennfier is someone else' }).click();
@@ -197,9 +197,10 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 /**
  * LM Studio with one model loaded at `context` tokens. Chat requests for notes get
  * `notes(body)`, the ones for the profile (their schema has "summary") get a profile.
- * `hold` (a promise) delays the first chat reply. Returns the chat request bodies.
+ * `hold` (a promise) delays chat reply number `holdAt` (the first). Returns the chat
+ * request bodies.
  */
-async function fakeLmStudio(page, { context = 32768, hold = null, profileText = null } = {}) {
+async function fakeLmStudio(page, { context = 32768, hold = null, holdAt = 1, profileText = null } = {}) {
   const chats = [];
   await page.route(`${LMSTUDIO}/**`, async (route) => {
     const req = route.request();
@@ -211,7 +212,7 @@ async function fakeLmStudio(page, { context = 32768, hold = null, profileText = 
     }
     const body = req.postDataJSON();
     chats.push(body);
-    if (chats.length === 1 && hold) await hold;
+    if (chats.length === holdAt && hold) await hold;
     const profile = body.response_format.json_schema.schema.required.includes('summary');
     const days = [...body.messages[1].content.matchAll(/(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]).sort();
     const content = profile
@@ -249,8 +250,8 @@ async function confirmMomAndSarah(page) {
 
 const card = (page, name) => page.locator('#familyPeople .family-person').filter({ has: page.locator('h3', { hasText: new RegExp(`^${name}$`) }) });
 
-test.describe('family tree: the Family tab', () => {
-  test('Done shows the confirmed people; Summarize sends only the messages around each mention and saves the summary', async ({ page }) => {
+test.describe('spec 029 family tree: the Family tab', () => {
+  test('AC15, AC16, AC21: Done shows the confirmed people; Summarize sends only the messages around each mention and saves the summary', async ({ page }) => {
     const chats = await fakeLmStudio(page);
     await loadFiles(page, momChat(5));
     await pickConversation(page);
@@ -304,7 +305,7 @@ test.describe('family tree: the Family tab', () => {
     expect(await page.evaluate(() => localStorage.getItem('yapa-family-summaries'))).toBeNull();
   });
 
-  test('a long history is read in parts, with progress, and can be stopped', async ({ page }) => {
+  test('AC19: a long history is read in parts, with progress, and can be stopped', async ({ page }) => {
     let release;
     const hold = new Promise((r) => { release = r; });
     // A small context: about 13,000 characters a part, so 40 days of mentions take several.
@@ -329,10 +330,33 @@ test.describe('family tree: the Family tab', () => {
     expect(chats[chats.length - 1].response_format.json_schema.schema.required).toContain('summary');
   });
 
+  test('AC22: forgetting the summaries stops the one running, and it is not saved after', async ({ page }) => {
+    let release;
+    const hold = new Promise((r) => { release = r; });
+    const chats = await fakeLmStudio(page, { hold, holdAt: 3 }); // Mom's two calls, then Sarah's first waits
+    await loadFiles(page, momChat(2));
+    await pickConversation(page);
+    await confirmMomAndSarah(page);
+    await card(page, 'Mom').getByRole('button', { name: 'Summarize' }).click();
+    await expect(card(page, 'Mom').locator('.family-sum')).toBeVisible();
+    const sarah = card(page, 'Sarah');
+    await sarah.getByRole('button', { name: 'Summarize' }).click();
+    await expect(sarah.locator('.family-progress-text')).toContainText('Reading part 1');
+    await expect.poll(() => chats.length).toBe(3);
+    await page.getByRole('button', { name: 'Forget these summaries' }).click();
+    await expect(sarah.getByRole('button', { name: 'Summarize' })).toBeVisible();
+    release();
+    // The held reply comes back to a stopped summary: nothing is saved.
+    await page.waitForTimeout(300);
+    expect(chats.length).toBe(3);
+    expect(await page.evaluate(() => localStorage.getItem('yapa-family-summaries'))).toBeNull();
+    await expect(page.locator('#familyPeople .family-sum')).toHaveCount(0);
+  });
+
 });
 
-test.describe('family tree: the debug log', () => {
-  test('Debug shows how the summary was set up and every request and answer in full', async ({ page }) => {
+test.describe('spec 029 family tree: the debug log', () => {
+  test('AC23: Debug shows how the summary was set up and every request and answer in full', async ({ page }) => {
     await fakeLmStudio(page);
     await loadFiles(page, momChat(5));
     await pickConversation(page);
@@ -369,7 +393,7 @@ test.describe('family tree: the debug log', () => {
     expect(download.suggestedFilename()).toBe('Yapalytics-family-debug-Mom.json');
   });
 
-  test('a reply that is not JSON shows on the card, and in the log with the text that came back', async ({ page }) => {
+  test('AC20: a reply that is not JSON shows on the card, and in the log with the text that came back', async ({ page }) => {
     await fakeLmStudio(page, { profileText: 'Sorry, I cannot help with that.' });
     await loadFiles(page, momChat(2));
     await pickConversation(page);
@@ -405,8 +429,8 @@ async function openTree(page) {
 
 const suggestion = (page, text) => page.locator('#familyTreeSide .family-tree-item', { hasText: text });
 
-test.describe('family tree: the Tree view', () => {
-  test("a summary's relations are suggestions to approve or deny, a new name joins when approved, and it's all saved", async ({ page }) => {
+test.describe('spec 029 family tree: the Tree view', () => {
+  test("AC27, AC29, AC33: a summary's relations are suggestions to approve or deny, a new name joins when approved, and it's all saved", async ({ page }) => {
     await fakeLmStudio(page);
     await loadFiles(page, momChat(5));
     await pickConversation(page);
@@ -438,7 +462,28 @@ test.describe('family tree: the Tree view', () => {
     await expect.poll(async () => (await drawn(page)).nodes).toEqual(['Alex Rivera', 'George', 'Mom', 'Sarah', 'You']);
   });
 
-  test('people and relationships can be added and taken out by hand', async ({ page }) => {
+  test('AC27: a summary never suggests a link to someone taken out while it ran', async ({ page }) => {
+    let release;
+    const hold = new Promise((r) => { release = r; });
+    await fakeLmStudio(page, { hold });
+    await loadFiles(page, momChat(2));
+    await pickConversation(page);
+    await confirmMomAndSarah(page);
+    await card(page, 'Mom').getByRole('button', { name: 'Summarize' }).click();
+    await expect(card(page, 'Mom').locator('.family-progress-text')).toContainText('Reading part 1');
+    // Sarah turns out not to be a name while Mom's summary waits on the model.
+    await openFamily(page);
+    await row(page, 'Sarah').getByRole('button', { name: 'Not a name' }).click();
+    await page.click('#familyDone');
+    release();
+    await expect(card(page, 'Mom').locator('.family-sum')).toBeVisible();
+    const links = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('yapa-family-tree')).convos)[0].links);
+    const toSarah = links.filter((l) => l.word === 'grandmother');
+    expect(toSarah.map((l) => l.b)).toEqual(['new:sarah']); // a new name now, not the person taken out
+    expect(links.some((l) => l.a === 'p:sarah' || l.b === 'p:sarah')).toBe(false);
+  });
+
+  test('AC30: people and relationships can be added and taken out by hand', async ({ page }) => {
     await loadFiles(page, momChat(2));
     await pickConversation(page);
     await confirmMomAndSarah(page);
@@ -475,7 +520,7 @@ test.describe('family tree: the Tree view', () => {
     await expect.poll(async () => (await drawn(page)).nodes).toEqual(['You']);
   });
 
-  test('where people were moved is kept when the tree changes and after loading again, until Tidy up', async ({ page }) => {
+  test('AC32: where people were moved is kept when the tree changes and after loading again, until Tidy up', async ({ page }) => {
     await loadFiles(page, momChat(2));
     await pickConversation(page);
     await confirmMomAndSarah(page);
@@ -514,7 +559,7 @@ test.describe('family tree: the Tree view', () => {
     await expect.poll(() => at('p:mom')).not.toEqual(moved);
   });
 
-  test('a friend added in the Family view switches to Everyone, where friends are drawn, and says so', async ({ page }) => {
+  test('AC31: a friend added in the Family view switches to Everyone, where friends are drawn, and says so', async ({ page }) => {
     await loadFiles(page, momChat(2));
     await pickConversation(page);
     await confirmMomAndSarah(page);
@@ -538,7 +583,7 @@ test.describe('family tree: the Tree view', () => {
     await expect(page.locator('#familyTreeMode [data-mode="family"]')).toHaveClass(/on/);
   });
 
-  test("a family word suggests a relationship, which can be the other person's instead", async ({ page }) => {
+  test("AC28: a family word suggests a relationship, which can be the other person's instead", async ({ page }) => {
     await loadFiles(page, momChat(2));
     await pickConversation(page);
     await confirmMomAndSarah(page);
@@ -551,10 +596,10 @@ test.describe('family tree: the Tree view', () => {
   });
 });
 
-test.describe('family tree: LM Studio unreachable', () => {
+test.describe('spec 029 family tree: LM Studio unreachable', () => {
   test.use({ failOnConsoleError: false }); // the browser logs the refused requests
 
-  test('an unreachable LM Studio says what to do', async ({ page }) => {
+  test('AC24: an unreachable LM Studio says what to do', async ({ page }) => {
     await page.route(`${LMSTUDIO}/**`, (route) => route.abort());
     await loadFiles(page, momChat(2));
     await pickConversation(page);

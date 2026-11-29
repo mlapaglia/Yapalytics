@@ -328,6 +328,7 @@ FamilyTreeView.render = function render(ctx, { contact, view, saved }) {
   V.ui = ctx.ui;
   V.tree = Prefs.familyTree(contact);
   V.nodes = treeNodes({ people: view.people, chat: familyChatNames(contact), tree: V.tree });
+  if (treeMigrate(V.tree, V.nodes)) Prefs.saveFamilyTree(contact, V.tree);
   V.words = treeWordSuggestions(V.tree, V.nodes);
   if (V.selected && !V.nodes.some((n) => n.id === V.selected)) V.selected = null;
   if (V.picked && !familyTreeLink(V.picked)) V.picked = null;

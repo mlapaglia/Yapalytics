@@ -119,6 +119,8 @@ function treeKeepLayout(ids, saved, fresh, neighbors, width = () => 80, height =
       ? { x: out[anchor].x + (fresh[id].x - fresh[anchor].x), y: out[anchor].y + (fresh[id].y - fresh[anchor].y) }
       : { x: right + 160, y: top + 46 * spare++ };
     for (let i = 0; i < 60 && covers(id, p); i++) p = { x: p.x + 40, y: p.y };
+    // Still on someone after all that: past everyone placed, on the same row.
+    if (covers(id, p)) p = { x: Math.max(...Object.entries(out).map(([o, q]) => q.x + width(o) / 2)) + width(id) / 2 + 40, y: p.y };
     out[id] = p;
   }
   return out;
@@ -145,7 +147,9 @@ const treeSlug = (name) => String(name).trim().toLowerCase().replace(/\s+/g, ' '
  * The tree's people: You, `chat` (the others in the conversation, by name), the
  * confirmed `people` (curateNames units), the tree's extras and the new people its
  * links name. A confirmed person whose words include a chat member's first name is that
- * member. Returns [{ id, name, kind: 'you'|'chat'|'person'|'extra'|'new', unit, chat }].
+ * member: `alias` is the id the member has on their own ("chat:sarah jones"), which
+ * treeMigrate moves the tree's links and places from. Returns
+ * [{ id, name, kind: 'you'|'chat'|'person'|'extra'|'new', unit, chat, alias }].
  */
 function treeNodes({ people = [], chat = [], tree }) {
   const nodes = [{ id: 'you', name: 'You', kind: 'you' }];
@@ -156,6 +160,7 @@ function treeNodes({ people = [], chat = [], tree }) {
     const p = persons.find((x) => !x.chat && x.unit.words.includes(first));
     if (p) {
       p.chat = true;
+      p.alias = `chat:${treeSlug(name)}`;
       taken.set(name, p);
     }
   }
@@ -194,6 +199,51 @@ function treeResolve(name, nodes) {
     if (node.kind === 'person' && node.unit.words.includes(first) && first.length >= 3) return node.id;
   }
   return `new:${n}`;
+}
+
+/**
+ * Links that say the same thing (one key) made one: a decision (confirmed or denied)
+ * wins over a suggestion, and the latest decision over an earlier one.
+ */
+function treeDedupe(tree) {
+  const keep = new Map(); // key -> index in tree.links
+  tree.links.forEach((l, i) => {
+    const k = treeKey(l);
+    const j = keep.get(k);
+    if (j === undefined || l.status !== 'suggested' || tree.links[j].status === 'suggested') keep.set(k, i);
+  });
+  const kept = new Set(keep.values());
+  tree.links = tree.links.filter((_, i) => kept.has(i));
+}
+
+/**
+ * A chat member confirmed as a person (treeNodes' `alias`) keeps what the tree said
+ * about them: their links and places move from the member's id to the person's.
+ * Returns true when something moved (the tree should be saved).
+ */
+function treeMigrate(tree, nodes) {
+  const to = new Map(nodes.filter((n) => n.alias).map((n) => [n.alias, n.id]));
+  let moved = false;
+  for (const l of tree.links) {
+    for (const end of ['a', 'b']) {
+      if (to.has(l[end])) {
+        l[end] = to.get(l[end]);
+        moved = true;
+      }
+    }
+  }
+  tree.links = tree.links.filter((l) => l.a !== l.b);
+  for (const mode of ['family', 'everyone']) {
+    const places = tree.layout[mode];
+    for (const [from, id] of to) {
+      if (!places[from]) continue;
+      if (!places[id]) places[id] = places[from];
+      delete places[from];
+      moved = true;
+    }
+  }
+  if (moved) treeDedupe(tree);
+  return moved;
 }
 
 /** The link with `key` in `tree`, or undefined. */
@@ -289,6 +339,9 @@ const TreeEdit = {
     const k = treeKey(l);
     tree.links = tree.links.filter((x) => treeKey(x) !== was && treeKey(x) !== k);
     tree.links.push(l);
+    // Links renamed to the new person may now say what another link says: keep one,
+    // the decision over a suggestion.
+    treeDedupe(tree);
     return k;
   },
 

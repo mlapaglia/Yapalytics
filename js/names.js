@@ -34,11 +34,15 @@ function nameLexicon(data, contactNames = []) {
   const nearWords = new Set(split(data.nearWords));
   const names = new Map(); // name -> rank (0 is the most common)
   split(data.names).forEach((n, i) => names.set(n, i));
+  const everyday = new Set(split(data.everyday));
   const contacts = new Set();
   for (const raw of contactNames) {
     const n = nameToken(String(raw).toLowerCase());
-    if (n.length < 2 || /[^\p{L}]/u.test(n) || nearWords.has(n)) continue; // a word, not a name
-    contacts.add(n);
+    if (n.length < 2 || /[^\p{L}]/u.test(n)) continue; // not a name
+    // A contact called like a word ("Ocean", "Min") is found, but as an everyday word,
+    // for the person to confirm: most uses may be the word.
+    if (nearWords.has(n)) everyday.add(n);
+    else contacts.add(n);
     if (!names.has(n)) names.set(n, names.size);
   }
   const kin = new Map(); // word -> role
@@ -63,7 +67,7 @@ function nameLexicon(data, contactNames = []) {
       link(n, name);
     }
   }
-  return { names, contacts, kin, kinSame, nicknames, everyday: new Set(split(data.everyday)), near: nearWords };
+  return { names, contacts, kin, kinSame, nicknames, everyday, near: nearWords };
 }
 
 /** A word as it's counted: no possessive "'s" and no other apostrophes ("d'angelo" is "dangelo"). */
@@ -371,6 +375,8 @@ function curateNames(result, msgs, cur, lex) {
     if (u.confirmed || u.kind !== 'everyday') for (const k of u.keys) unitOf.set(k, u);
   }
   const dismissed = new Set(cur.dismissed);
+  // Turned down for any of the two units' keys: the same two, however they're grouped now.
+  const turnedDown = (ua, ub) => ua.keys.some((x) => ub.keys.some((y) => dismissed.has(pairId(x, y))));
   const byPrefix = new Map(); // "jen" -> ["jennifer", "jenny"]
   for (const [k, u] of unitOf) {
     if (u.kind === 'kin' || k.length < 4) continue;
@@ -380,7 +386,7 @@ function curateNames(result, msgs, cur, lex) {
   const seen = new Set();
   const consider = (a, b, why) => {
     const ua = unitOf.get(a), ub = unitOf.get(b);
-    if (!ua || !ub || ua === ub || dismissed.has(pairId(a, b))) return;
+    if (!ua || !ub || ua === ub || turnedDown(ua, ub)) return;
     const id = pairId(ua.id, ub.id);
     if (seen.has(id)) return;
     seen.add(id);

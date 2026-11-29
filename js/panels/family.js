@@ -299,8 +299,8 @@ async function runFamilyQueue() {
 }
 
 /** Stop (or take out of the queue) the summary of person `id` in the picked conversation. */
-function stopFamilySummary(id) {
-  const job = familyJob(View.filter.contact, id);
+function stopFamilySummary(id, contact = View.filter.contact) {
+  const job = familyJob(contact, id);
   if (!job) return;
   job.abort.abort();
   if (FamilyTab.queue[0] !== job) {
@@ -309,6 +309,22 @@ function stopFamilySummary(id) {
     job.log.finished = Date.now();
   }
   Panels.invalidate(['family']);
+}
+
+/**
+ * The tree's people for `job`'s conversation as they are now: the confirmed people (the
+ * tab's latest, or those the job started with), less any whose names were taken out of
+ * the curation since.
+ */
+function familyNodesNow(job, tree) {
+  const cur = Prefs.familyNames(job.contact);
+  const removed = new Set(cur.removed);
+  const kept = new Set(cur.people.flatMap((p) => p.keys).filter((k) => !removed.has(k)));
+  const from = FamilyTab.lastContact === job.contact && FamilyTab.view
+    ? FamilyTab.view.people
+    : job.nodes.filter((n) => n.kind === 'person').map((n) => n.unit);
+  const people = from.filter((u) => u.keys.some((k) => kept.has(k)));
+  return treeNodes({ people, chat: familyChatNames(job.contact), tree });
 }
 
 /**
@@ -397,7 +413,7 @@ async function summarizeFamilyPerson(job) {
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     set(`Reading part ${fmtNum(i + 1)} of ${fmtNum(parts.length)} (${familyDays(part.first, part.last)})…`, (0.85 * i) / parts.length);
-    const key = `${job.contact}|${job.person.words.join(',')}|${settings.lmstudioModel}|${part.first}|${part.last}|${part.text.length}`;
+    const key = `${job.contact}|${job.person.words.join(',')}|${settings.lmstudioModel}|${part.first}|${part.last}|${part.text.length}|${hashKey(part.text)}`;
     const label = `Part ${fmtNum(i + 1)} of ${fmtNum(parts.length)} (${part.first} to ${part.last})`;
     let n = FamilyTab.notes.get(key);
     if (n) {
@@ -440,9 +456,13 @@ async function summarizeFamilyPerson(job) {
   if (all.length > maxChars) log.cut = { from: all.length, to: maxChars }; // the notes didn't shrink enough: the profile reads what fits
   const profile = await ask(`Summary (from ${notes.length} notes)`, familyCombineSystem(ctx, true), all.slice(0, maxChars), FAMILY_PROFILE_SCHEMA, FAMILY_PROFILE_TOKENS, (raw) => parseFamilyProfile(raw, range));
   if (signal.aborted) return;
-  // The relations it found are suggestions in the tree, for the person to approve or deny.
+  // The relations it found are suggestions in the tree, for the person to approve or
+  // deny, about the people in it now: not someone taken out while this ran.
   const tree = Prefs.familyTree(job.contact);
-  treeMergeSuggestions(tree, `p:${job.id}`, treeSuggestionsFrom(profile, `p:${job.id}`, job.nodes));
+  const nodes = familyNodesNow(job, tree);
+  const me = `p:${job.id}`;
+  treeMigrate(tree, nodes);
+  if (nodes.some((n) => n.id === me)) treeMergeSuggestions(tree, me, treeSuggestionsFrom(profile, me, nodes));
   Prefs.saveFamilyTree(job.contact, tree);
   Prefs.saveFamilySummary(job.contact, job.id, {
     keys: job.keys,
@@ -632,7 +652,10 @@ Panels.register({
       else if (act === 'settings') Tabs.select('sec-ai');
       else if (act === 'debug') openFamilyDebug(familyJobKey(View.filter.contact, id));
       else if (act === 'forget') {
-        Prefs.forgetFamilySummaries(View.filter.contact);
+        // Summaries asked for in this conversation stop too, so none is saved after.
+        const contact = View.filter.contact;
+        for (const job of FamilyTab.queue.filter((j) => j.contact === contact)) stopFamilySummary(job.id, contact);
+        Prefs.forgetFamilySummaries(contact);
         Panels.invalidate(['family']);
       }
     });

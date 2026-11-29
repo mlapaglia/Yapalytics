@@ -15,7 +15,7 @@
  *     names are also everyday words and which words are one typo from a name. No word
  *     list ships with the site.
  *
- *   mkdir ssa && cd ssa && curl -O https://www.ssa.gov/oact/babynames/names.zip && unzip names.zip
+ *   mkdir ssa && (cd ssa && curl -O https://www.ssa.gov/oact/babynames/names.zip && unzip names.zip)
  *   npm pack wordlist-english@1.2.1 && tar xzf wordlist-english-1.2.1.tgz   # makes package/
  *   curl -O https://raw.githubusercontent.com/carltonnorthern/nicknames/master/names.csv
  *   node tools/build-names.mjs ssa package names.csv

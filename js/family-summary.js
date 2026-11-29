@@ -91,15 +91,40 @@ function familyConversationCount(msgs, ranges, gap = CONVO_GAP) {
 
 /** One message as a transcript line: "14:02 Alex: text [photo]". */
 function familyLine(m, speakerOf) {
+  return familyLines(m, speakerOf, Infinity)[0];
+}
+
+/**
+ * One message as transcript lines of at most `max` characters: one line, or for a
+ * message too long for that, its text in pieces, each after the time and who said it
+ * ("14:02 Alex (continued): …"), so nothing is cut.
+ */
+function familyLines(m, speakerOf, max) {
   const dt = new Date(m.t);
-  const body = (m.b || '').replace(/\s*\n\s*/g, ' / ').trim();
-  return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ${m.o ? 'You' : speakerOf(m)}: ${[body, attachmentTags(m)].filter(Boolean).join(' ')}`;
+  const who = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ${m.o ? 'You' : speakerOf(m)}`;
+  const text = [(m.b || '').replace(/\s*\n\s*/g, ' / ').trim(), attachmentTags(m)].filter(Boolean).join(' ');
+  if (who.length + 2 + text.length <= max) return [`${who}: ${text}`];
+  const out = [];
+  for (let i = 0; i < text.length;) {
+    const head = i ? `${who} (continued): ` : `${who}: `;
+    const room = Math.max(1, max - head.length);
+    // Break after a space when there's one in the last fifth, not inside a word.
+    let end = Math.min(text.length, i + room);
+    if (end < text.length) {
+      const space = text.lastIndexOf(' ', end);
+      if (space > i + room * 0.8) end = space + 1;
+    }
+    out.push(head + text.slice(i, end).trimEnd());
+    i = end;
+  }
+  return out;
 }
 
 /**
  * The excerpts as text, packed into parts of at most `maxChars` (a range longer than
- * that is cut into pieces). Each part is { text, first, last } (days, "YYYY-MM-DD"):
- * excerpts separated by "---", each under day headers.
+ * that is cut into pieces, and so is a message: familyLines). Each part is
+ * { text, first, last } (days, "YYYY-MM-DD"): excerpts separated by "---", each under
+ * day headers.
  */
 function familyParts(msgs, ranges, { maxChars, speakerOf = () => 'Them' }) {
   const parts = [];
@@ -115,26 +140,29 @@ function familyParts(msgs, ranges, { maxChars, speakerOf = () => 'Them' }) {
       const m = msgs[i];
       if (!(m.b && m.b.trim()) && !attachmentTags(m)) continue;
       const d = isoDay(m.t);
-      const head = d !== day ? `## ${d} (${WEEKDAY[new Date(m.t).getDay()]})` : null;
-      const line = familyLine(m, speakerOf);
-      const add = (started ? 0 : 4) + (head ? head.length + 1 : 0) + line.length + 1;
-      if (cur && cur.size + add > maxChars && cur.lines.length) {
-        close();
-        day = null;
-        started = false;
+      const dayHead = `## ${d} (${WEEKDAY[new Date(m.t).getDay()]})`;
+      // Room for "---" and the day header in a new part, so each piece fits one.
+      for (const line of familyLines(m, speakerOf, maxChars - 6 - dayHead.length)) {
+        const cost = () => (started ? 0 : 4) + (d !== day ? dayHead.length + 1 : 0) + line.length + 1;
+        if (cur && cur.size + cost() > maxChars && cur.lines.length) {
+          close();
+          day = null;
+          started = false;
+        }
+        const add = cost();
+        if (!cur) cur = { lines: [], size: 0, first: d, last: d };
+        if (!started) {
+          if (cur.lines.length) cur.lines.push('---');
+          started = true;
+        }
+        if (d !== day) {
+          cur.lines.push(dayHead);
+          day = d;
+        }
+        cur.lines.push(line);
+        cur.size += add;
+        cur.last = d;
       }
-      if (!cur) cur = { lines: [], size: 0, first: d, last: d };
-      if (!started) {
-        if (cur.lines.length) cur.lines.push('---');
-        started = true;
-      }
-      if (d !== day) {
-        cur.lines.push(`## ${d} (${WEEKDAY[new Date(m.t).getDay()]})`);
-        day = d;
-      }
-      cur.lines.push(line.length > maxChars ? line.slice(0, maxChars - 1) + '…' : line);
-      cur.size += add;
-      cur.last = d;
     }
   }
   close();
@@ -148,6 +176,16 @@ const FAMILY_FACTS = {
     additionalProperties: false,
     properties: { date: { type: 'string' }, fact: { type: 'string' } },
     required: ['date', 'fact'],
+  },
+};
+/** The profile's details: like the notes' facts, as `detail`. */
+const FAMILY_DETAILS = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { date: { type: 'string' }, detail: { type: 'string' } },
+    required: ['date', 'detail'],
   },
 };
 const FAMILY_CONNECTIONS = {
@@ -200,7 +238,7 @@ const FAMILY_PROFILE_SCHEMA = {
   properties: {
     summary: { type: 'string' },
     relationship: { type: 'string' },
-    details: FAMILY_FACTS,
+    details: FAMILY_DETAILS,
     relations: FAMILY_RELATIONS,
     unsure: { type: 'string' },
   },
@@ -288,8 +326,16 @@ function familyJson(raw) {
 
 const familyStr = (x) => (typeof x === 'string' ? x.trim() : '');
 
+/** True when `s` is a real day "YYYY-MM-DD" (not February 31) within [first, last]. */
+function familyDay(s, first, last) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m || s < first || s > last) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
 /**
- * Dated facts, checked: a date in YYYY-MM-DD within [first, last] (others are dropped
+ * Dated facts, checked: a real day in YYYY-MM-DD within [first, last] (others are dropped
  * and counted), text present. Sorted oldest first.
  */
 function familyFacts(list, key, first, last) {
@@ -298,7 +344,7 @@ function familyFacts(list, key, first, last) {
   for (const f of Array.isArray(list) ? list : []) {
     const date = familyStr(f && f.date), text = familyStr(f && f[key]);
     if (!text) continue;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < first || date > last) {
+    if (!familyDay(date, first, last)) {
       dropped++;
       continue;
     }
@@ -324,7 +370,7 @@ function familyRelations(list, first, last) {
     return {
       relation: familyStr(r && r.relation).toLowerCase(),
       to: familyStr(r && r.to),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= first && date <= last ? date : '',
+      date: familyDay(date, first, last) ? date : '',
       evidence: familyStr(r && r.evidence),
     };
   }).filter((r) => TREE_WORDS.includes(r.relation) && r.to);
