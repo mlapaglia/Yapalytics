@@ -17,13 +17,17 @@ const Background = {
   timer: null,
   tickAt: 0, // when the placeholders' percentages were last rewritten
 
-  /** The job in `slot` for `key`, started (with `makeSteps()`) unless it's already there. */
-  run(slot, key, makeSteps, onDone) {
+  /**
+   * The job in `slot` for `key`, started (with `makeSteps()`) unless it's already there.
+   * `first` puts it ahead of the jobs waiting: someone is watching it.
+   */
+  run(slot, key, makeSteps, onDone, { first = false } = {}) {
     const cur = this.jobs.get(slot);
     if (cur && cur.key === key) return cur;
     this.jobs.delete(slot); // the job there, if any, is dropped
     const job = { slot, key, steps: makeSteps(), onDone, progress: 0, ms: 0, slices: 0, longest: 0 };
-    this.jobs.set(slot, job);
+    if (first) this.jobs = new Map([[slot, job], ...this.jobs]);
+    else this.jobs.set(slot, job);
     this.schedule();
     return job;
   },

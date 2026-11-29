@@ -724,6 +724,36 @@
       </div>
     </section>
 
+    <section class="dash-section" id="sec-family" data-slug="family" data-tab="Family">
+      <h2 class="section-title">Family</h2>
+      <div class="grid">
+        <article class="card wide" id="familyCard">
+          <header>
+            <div><h2>Family and friends</h2><p class="sub">The people this conversation mentions. Open the family tree to confirm names and group the ways each person is called, then have LM Studio summarize what the messages say about them.</p></div>
+            <div class="family-head-acts">
+              <div class="seg" id="familyViewSeg" role="group" aria-label="Show"><button type="button" data-view="people">People</button><button type="button" data-view="tree">Tree</button></div>
+              <button class="btn" type="button" id="familyBtn">Family tree</button>
+            </div>
+          </header>
+          <p class="family-tab-note" id="familyTabNote"></p>
+          <div class="family-people" id="familyPeople"></div>
+          <div class="family-treeview" id="familyTreeView" hidden>
+            <div class="family-tree-bar">
+              <div class="seg" id="familyTreeMode" role="group" aria-label="Who the tree shows"><button type="button" data-mode="family">Family</button><button type="button" data-mode="everyone">Everyone</button></div>
+              <label class="check"><input type="checkbox" id="familyTreeSuggest" checked> Show suggestions</label>
+              <span class="family-tree-tools"><button class="btn small ghost" type="button" id="familyTreeTidy" title="Lay the whole tree out again, forgetting where you moved people">Tidy up</button><button class="btn small ghost" type="button" id="familyTreeFit">Fit</button><button class="btn small ghost" type="button" id="familyTreePng">Save PNG</button></span>
+            </div>
+            <p class="family-tree-hint" id="familyTreeHint" role="status"></p>
+            <div class="family-tree-main">
+              <div class="family-tree-graph" id="familyTreeGraph" aria-label="Family tree drawing"></div>
+              <aside class="family-tree-side" id="familyTreeSide"></aside>
+            </div>
+          </div>
+          <footer class="family-tab-foot" id="familyTabFoot"></footer>
+        </article>
+      </div>
+    </section>
+
     <section class="dash-section" id="sec-ai" data-slug="ai" data-tab="AI analysis">
       <h2 class="section-title">AI analysis</h2>
       <div class="grid">
@@ -802,6 +832,42 @@
       <label class="check"><input type="checkbox" id="summaryNames"> Show names</label>
       <button class="btn" id="summarySave" type="button">Save PNG</button>
     </div>
+  </dialog>
+
+  <dialog id="familyDlg" class="profile family-dlg" aria-labelledby="familyTitle">
+    <button class="btn ghost icon profile-close" type="button" aria-label="Close">✕</button>
+    <header class="people-head">
+      <h2 id="familyTitle">Family tree</h2>
+      <p class="sub" id="familyWho"></p>
+    </header>
+    <div class="family-status" id="familyStatus" role="status">
+      <p id="familyStatusText"></p>
+      <div class="meter" aria-hidden="true"><i id="familyMeter"></i></div>
+    </div>
+    <div class="family-results" id="familyResults" hidden></div>
+    <footer class="people-foot">
+      <span class="sub">Names are looked up on this device. Your choices are saved in this browser as you make them: names only, never message text.</span>
+      <span class="family-foot-acts">
+        <button class="btn small ghost" type="button" id="familyRescan">Search again</button>
+        <button class="btn small primary" type="button" id="familyDone">Done</button>
+      </span>
+    </footer>
+  </dialog>
+
+  <dialog id="familyDebugDlg" class="profile family-debug-dlg" aria-labelledby="familyDebugTitle">
+    <button class="btn ghost icon profile-close" type="button" aria-label="Close">✕</button>
+    <header class="people-head">
+      <h2 id="familyDebugTitle">Debug</h2>
+      <p class="sub">Every request the last summary sent to LM Studio, and what came back. Open a request to see it in full. Kept in this tab's memory only, until the page closes.</p>
+    </header>
+    <div class="family-debug-body" id="familyDebugBody"></div>
+    <footer class="people-foot">
+      <span class="sub">The log holds message text. Copy and Download keep it on this device.</span>
+      <span class="family-foot-acts">
+        <button class="btn small ghost" type="button" id="familyDebugCopy">Copy</button>
+        <button class="btn small" type="button" id="familyDebugSave">Download JSON</button>
+      </span>
+    </footer>
   </dialog>
 
   <dialog id="peopleDlg" class="profile people-dlg" aria-labelledby="peopleTitle">
@@ -911,6 +977,7 @@
   <script src="js/compare.js"></script>
   <script src="js/rhythm.js"></script>
   <script src="js/patterns.js"></script>
+  <script src="js/names.js"></script>
   <script src="js/insights.js"></script>
   <script src="js/crossapp.js"></script>
   <script src="js/background.js"></script>
@@ -919,6 +986,8 @@
   <script src="js/media.js"></script>
   <script src="js/ai-mood.js"></script>
   <script src="js/ai-analysis.js"></script>
+  <script src="js/family-tree.js"></script>
+  <script src="js/family-summary.js"></script>
   <script src="js/tabs.js"></script>
   <script src="js/links.js"></script>
   <script src="js/files.js"></script>
@@ -937,6 +1006,7 @@
   <script src="js/ui/export-dialog.js"></script>
   <script src="js/ui/profile.js"></script>
   <script src="js/ui/summary-dialog.js"></script>
+  <script src="js/ui/family-dialog.js"></script>
   <script src="js/ui/theme.js"></script>
   <script src="js/panels/layout.js"></script>
   <script src="js/panels/overview.js"></script>
@@ -954,6 +1024,8 @@
   <script src="js/panels/apps.js"></script>
   <script src="js/panels/wrapped.js"></script>
   <script src="js/panels/messages.js"></script>
+  <script src="js/panels/family.js"></script>
+  <script src="js/panels/family-tree.js"></script>
   <script src="js/panels/ai.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -324,14 +324,14 @@ function claudeRequest({ model, system, user, schema = ANALYSIS_SCHEMA }) {
  * LM Studio chat request: the OpenAI-compatible endpoint, because it's the one with
  * structured output (the native /api/v1/chat has none). See spec 002, R11.
  */
-function lmstudioRequest({ model, system, user, schema = ANALYSIS_SCHEMA, reasoningOff = false }) {
+function lmstudioRequest({ model, system, user, schema = ANALYSIS_SCHEMA, reasoningOff = false, maxTokens = 1500 }) {
   const body = {
     model,
     stream: false,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     response_format: { type: 'json_schema', json_schema: { name: 'conversation_report', strict: true, schema } },
     temperature: 0.2,
-    max_tokens: 1500,
+    max_tokens: maxTokens,
   };
   // A thinking model writes schema-constrained JSON into its thinking channel and
   // leaves `content` empty. The constraint stops it thinking freely anyway, so turn
@@ -484,23 +484,31 @@ const AiRunners = {
     return (data.message && data.message.content) || '';
   },
 
-  /** LM Studio's OpenAI-compatible chat API on this computer (or wherever the user points it). */
-  async lmstudio({ system, user, schema, settings, onStatus, signal }) {
+  /**
+   * LM Studio's OpenAI-compatible chat API on this computer (or wherever the user points
+   * it). `trace`, if given, is told { request: { url, body } } before the request and
+   * { response: { status, data } } (or { response: { status, text } } for an error, or
+   * { response: { failed } } when it couldn't be sent) after: the Family tab's debug log.
+   */
+  async lmstudio({ system, user, schema, settings, onStatus, signal, maxTokens, trace = () => {} }) {
     const base = settings.lmstudioUrl.replace(/\/+$/, '');
     const model = settings.lmstudioModel.trim();
     if (!model) throw new AiError('Enter an LM Studio model, or click Connect to pick one.');
-    const { path, body } = lmstudioRequest({ model, system, user, schema, reasoningOff: !!(AiAnalysis.lmModel(model) || {}).thinks });
+    const { path, body } = lmstudioRequest({ model, system, user, schema, reasoningOff: !!(AiAnalysis.lmModel(model) || {}).thinks, maxTokens });
     onStatus(`Reading the conversation with ${model}… (LM Studio loads the model first if it isn't loaded)`);
+    trace({ request: { url: base + path, body } });
     let res;
     try {
       res = await fetch(base + path, { method: 'POST', headers: lmstudioHeaders(settings, true), body: JSON.stringify(body), signal });
     } catch (e) {
+      trace({ response: { failed: signal.aborted ? 'stopped' : String((e && e.message) || e) } });
       if (signal.aborted) return '';
       throw new AiError(lmstudioUnreachable(base));
     }
-    if (res.status === 401 || res.status === 403) throw new AiError(LMSTUDIO_TOKEN_ERROR);
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      trace({ response: { status: res.status, text } });
+      if (res.status === 401 || res.status === 403) throw new AiError(LMSTUDIO_TOKEN_ERROR);
       let detail = text;
       try {
         const err = JSON.parse(text).error;
@@ -509,7 +517,15 @@ const AiRunners = {
       if (/not found|no model|invalid model|failed to load/i.test(detail)) throw new AiError(`LM Studio couldn't use the model "${model}"${detail ? ` (${detail.slice(0, 200)})` : ''}. Click Connect to pick one you have.`);
       throw new AiError(`LM Studio returned an error (${res.status})${detail ? `: ${detail.slice(0, 300)}` : ''}`);
     }
-    const data = await res.json();
+    const raw = await res.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      trace({ response: { status: res.status, text: raw } });
+      throw new AiError("LM Studio's answer wasn't JSON. Is the server address right?");
+    }
+    trace({ response: { status: res.status, data } });
     // Learn this model's characters per token from what LM Studio counted (spec 002, R16).
     const ratio = lmstudioMeasuredRatio(system.length, user.length, data.usage && data.usage.prompt_tokens);
     if (ratio) AiAnalysis.noteLmRatio(model, ratio);

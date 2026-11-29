@@ -1,6 +1,6 @@
 /*
  * Shared setup for the browser tests:
- * - the CDN files (echarts, heic-to, tom-select) are served from node_modules, so runs don't
+ * - the CDN files (echarts, heic-to, tom-select, cytoscape) are served from node_modules, so runs don't
  *   depend on the network and use exactly the pinned versions;
  * - any page error or console error fails the test (opt out with failOnConsoleError).
  * Tests read the app's state only through inApp() in state.mjs (spec 014 R12), so the
@@ -16,7 +16,11 @@ export const HEIC_TO_URL = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.5/dist/iife
 export const HEIC_TO_PATH = nodeModule('heic-to/dist/iife/heic-to.js');
 export const TOM_SELECT_URL = 'https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/js/tom-select.complete.min.js';
 export const TOM_SELECT_CSS_URL = 'https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/css/tom-select.css';
+export const CYTOSCAPE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js';
+export const CYTOSCAPE_DAGRE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape-dagre@4.1.0/dist/cytoscape-dagre.min.js';
 const LOCAL = {
+  [CYTOSCAPE_URL]: nodeModule('cytoscape/dist/cytoscape.min.js'),
+  [CYTOSCAPE_DAGRE_URL]: nodeModule('cytoscape-dagre/dist/cytoscape-dagre.min.js'),
   [ECHARTS_URL]: nodeModule('echarts/dist/echarts.min.js'),
   [HEIC_TO_URL]: HEIC_TO_PATH,
   [TOM_SELECT_URL]: nodeModule('tom-select/dist/js/tom-select.complete.min.js'),

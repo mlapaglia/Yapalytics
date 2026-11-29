@@ -5,7 +5,7 @@
  * Keys and formats are the ones earlier versions wrote (R13).
  */
 
-const STORE_KEYS = { theme: 'ms-theme', igPreviews: 'ms-ig-previews', people: 'ms-people', ai: 'yapa-ai', convoGap: 'yapa-convo-gap' };
+const STORE_KEYS = { theme: 'ms-theme', igPreviews: 'ms-ig-previews', people: 'ms-people', ai: 'yapa-ai', convoGap: 'yapa-convo-gap', family: 'yapa-family', familySummaries: 'yapa-family-summaries', familyTree: 'yapa-family-tree' };
 
 const Store = {
   /** The saved string, or null. */
@@ -118,5 +118,81 @@ const Prefs = {
     Prefs.people.delete(p.key);
     const rest = p.threads.filter((k) => k !== key);
     if (rest.length > 1) Prefs.putPerson(rest, p.name);
+  },
+
+  // ---------------------------------------------------------------- family tree names
+
+  /*
+   * What the person decided about each conversation's names (js/names.js, readCuration),
+   * by conversation key: { v: 1, convos: { key: curation } }. Names and the words they
+   * were found under, never message text.
+   */
+
+  /** The curation saved for conversation `key`, or a new one. */
+  familyNames(key) {
+    const data = Store.getJSON(STORE_KEYS.family);
+    return readCuration(data && data.v === 1 && data.convos && data.convos[key]);
+  },
+
+  saveFamilyNames(key, cur) {
+    const data = Store.getJSON(STORE_KEYS.family);
+    const convos = data && data.v === 1 && data.convos && typeof data.convos === 'object' ? data.convos : {};
+    if (curationEmpty(cur)) delete convos[key];
+    else convos[key] = cur;
+    Store.setJSON(STORE_KEYS.family, Object.keys(convos).length ? { v: 1, convos } : null);
+  },
+
+  /*
+   * The Family tab's summaries, by conversation key, then person id (their most
+   * mentioned key): { v: 1, convos: { key: { id: summary } } }. These hold what a model
+   * wrote about the person from the messages, so they're kept in this browser only and
+   * the tab can forget them.
+   */
+
+  /** The summaries saved for conversation `key`: { id: summary }. */
+  familySummaries(key) {
+    const data = Store.getJSON(STORE_KEYS.familySummaries);
+    const out = data && data.v === 1 && data.convos && data.convos[key];
+    return out && typeof out === 'object' ? out : {};
+  },
+
+  /** Save `summary` for person `id` in conversation `key`; null forgets it. */
+  saveFamilySummary(key, id, summary) {
+    const data = Store.getJSON(STORE_KEYS.familySummaries);
+    const convos = data && data.v === 1 && data.convos && typeof data.convos === 'object' ? data.convos : {};
+    const mine = convos[key] && typeof convos[key] === 'object' ? convos[key] : {};
+    if (summary) mine[id] = summary;
+    else delete mine[id];
+    if (Object.keys(mine).length) convos[key] = mine;
+    else delete convos[key];
+    Store.setJSON(STORE_KEYS.familySummaries, Object.keys(convos).length ? { v: 1, convos } : null);
+  },
+
+  /*
+   * The family tree's people and relationships (js/family-tree.js), by conversation key:
+   * { v: 1, convos: { key: tree } }. Names, relationship words, and the facts a summary
+   * gave as evidence; no message text.
+   */
+
+  /** The tree saved for conversation `key`, or a new one. */
+  familyTree(key) {
+    const data = Store.getJSON(STORE_KEYS.familyTree);
+    return readTree(data && data.v === 1 && data.convos && data.convos[key]);
+  },
+
+  saveFamilyTree(key, tree) {
+    const data = Store.getJSON(STORE_KEYS.familyTree);
+    const convos = data && data.v === 1 && data.convos && typeof data.convos === 'object' ? data.convos : {};
+    if (treeEmpty(tree)) delete convos[key];
+    else convos[key] = tree;
+    Store.setJSON(STORE_KEYS.familyTree, Object.keys(convos).length ? { v: 1, convos } : null);
+  },
+
+  /** Forget every summary of conversation `key`. */
+  forgetFamilySummaries(key) {
+    const data = Store.getJSON(STORE_KEYS.familySummaries);
+    if (!(data && data.v === 1 && data.convos)) return;
+    delete data.convos[key];
+    Store.setJSON(STORE_KEYS.familySummaries, Object.keys(data.convos).length ? data : null);
   },
 };

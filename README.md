@@ -17,6 +17,16 @@ What your SMS, Google Chat, WhatsApp, iMessage, Telegram, Instagram and Messenge
 
 All processing occurs in the browser, your data is never uploaded anywhere! The one exception is opt-in: if you choose Claude under **AI analysis** and enter your own Anthropic API key, the conversation you picked goes from your browser straight to Anthropic.
 
+## Family tree
+
+Pick a conversation and open the **Family** tab, then **Family tree**, to find the people it mentions. Every word is looked up, whatever its capitals, in a list of about 50,000 given names, the names in your conversations, and family words like mom, papa or grandma. Misspellings of a name (jennfier, Micheal) count with it, and names that are also everyday words (Will, Hope, June) are kept apart. Open a name to see the messages that mention it.
+
+Then curate the list: mark each entry as a name or not, group the ways one person is called (Mike, Michael and Uncle Mike; mom and mommy) with suggestions from a nickname list, rename people, take a misspelling that was counted with a name apart, and add nicknames the list missed. Those choices are saved in this browser for each conversation: the names only, never message text. Finding and curating names all runs in the browser.
+
+Click **Done** and the Family tab lists the people you confirmed. **Summarize** has LM Studio (set up on the **AI analysis** tab) write what the messages say about one person: how they're related, a summary, significant dated details and who they're connected to. It sends only the 15 messages before and after each mention, within that conversation, to your LM Studio server, part by part, and combines the notes from each part. A timeline under each summary shows every dated fact the model found, from years down to days: point at a dot to read that day's facts, click it to see the messages. Load the model with a long context so the parts are big. Summaries and their timelines are saved in this browser until you forget them. **Debug** on a card shows every request sent to LM Studio and what came back.
+
+**Tree** on the Family tab draws how everyone is related: parents above children, partners and siblings side by side, and (with **Everyone**) friends and coworkers beside the tree. Add people and relationships by hand ("Linda is the mother of You"). Summaries suggest relationships they find, and so do family words a person was found under (mom, grandpa); approve or deny each, with the fact that showed it. A summary can name someone new, who joins the tree when you approve. The tree is saved in this browser for each conversation: names and relationships, never message text.
+
 ## AI features
 
 Both are off until you ask for them.
@@ -32,6 +42,10 @@ Both are off until you ask for them.
 Mood scores come from [VADER](https://github.com/cjhutto/vaderSentiment) (Hutto & Gilbert, 2014) via its JavaScript port [vaderSentiment-js](https://github.com/vaderSentiment/vaderSentiment-js), © Comcast, Apache-2.0. A copy lives in `js/vendor/` with its license and notice.
 
 AI mood scores use [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) with [twitter-roberta-base-sentiment-latest](https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest) by Cardiff NLP (Loureiro et al., 2022; CC BY 4.0), in the ONNX conversion by [Xenova](https://huggingface.co/Xenova/twitter-roberta-base-sentiment-latest). Conversation analysis loads [WebLLM](https://github.com/mlc-ai/web-llm) (Apache-2.0) or the [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) (Apache-2.0) from jsDelivr, only when you use them.
+
+The family tree's name list comes from the US Social Security Administration's [baby names data](https://www.ssa.gov/oact/babynames/limits.html) (public domain), sorted from everyday words with the [SCOWL](http://wordlist.aspell.net/) word lists (© 2000-2016 Kevin Atkinson; its notice is in `js/data/names.js`), with nicknames from [carltonnorthern/nicknames](https://github.com/carltonnorthern/nicknames) (Apache-2.0). `tools/build-names.mjs` rebuilds it.
+
+The family tree is drawn with [Cytoscape.js](https://js.cytoscape.org/) (MIT) and [cytoscape-dagre](https://github.com/cytoscape/cytoscape.js-dagre) (MIT, with [dagre](https://github.com/dagrejs/dagre), MIT), loaded from jsDelivr the first time the Tree view opens.
 
 HEIC photos are converted in browsers that can't show them by [heic-to](https://github.com/hoppergee/heic-to) (LGPL-3.0), built on [libheif](https://github.com/strukturag/libheif) (LGPL-3.0). It is loaded unmodified from jsDelivr, and only when a HEIC photo needs converting.
 
