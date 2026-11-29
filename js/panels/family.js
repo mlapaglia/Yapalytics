@@ -261,8 +261,9 @@ function queueFamilySummary(u) {
     others: plainName(contact),
     people: FamilyTab.view.people.filter((p) => p.id !== u.id).map((p) => p.label),
     speakerOf: conv.speakerOf,
-    // Who the summary's relations can be about, as the tree saw them when it was asked for.
-    nodes: treeNodes({ people: FamilyTab.view.people, chat: familyChatNames(contact), tree: Prefs.familyTree(contact) }),
+    // The name search it was asked from, so the people can be worked out again from the
+    // curation as it is when the summary ends (familyNodesNow).
+    scan: { result: Family.result, msgs: Family.msgs, lex: Family.lex },
     status: '',
     share: 0,
     abort: new AbortController(),
@@ -312,19 +313,16 @@ function stopFamilySummary(id, contact = View.filter.contact) {
 }
 
 /**
- * The tree's people for `job`'s conversation as they are now: the confirmed people (the
- * tab's latest, or those the job started with), less any whose names were taken out of
- * the curation since.
+ * The tree's people for `job`'s conversation as they are now: the confirmed people worked
+ * out again from the saved curation (names taken out or regrouped while it ran count as
+ * they are now), and `me`, the summarized person's node id now ('' when they're no longer
+ * confirmed).
  */
 function familyNodesNow(job, tree) {
-  const cur = Prefs.familyNames(job.contact);
-  const removed = new Set(cur.removed);
-  const kept = new Set(cur.people.flatMap((p) => p.keys).filter((k) => !removed.has(k)));
-  const from = FamilyTab.lastContact === job.contact && FamilyTab.view
-    ? FamilyTab.view.people
-    : job.nodes.filter((n) => n.kind === 'person').map((n) => n.unit);
-  const people = from.filter((u) => u.keys.some((k) => kept.has(k)));
-  return treeNodes({ people, chat: familyChatNames(job.contact), tree });
+  const { result, msgs, lex } = job.scan;
+  const people = curateNames(result, msgs, Prefs.familyNames(job.contact), lex).people;
+  const mine = people.find((u) => u.keys.includes(job.id));
+  return { nodes: treeNodes({ people, chat: familyChatNames(job.contact), tree }), me: mine ? `p:${mine.id}` : '' };
 }
 
 /**
@@ -459,10 +457,9 @@ async function summarizeFamilyPerson(job) {
   // The relations it found are suggestions in the tree, for the person to approve or
   // deny, about the people in it now: not someone taken out while this ran.
   const tree = Prefs.familyTree(job.contact);
-  const nodes = familyNodesNow(job, tree);
-  const me = `p:${job.id}`;
+  const { nodes, me } = familyNodesNow(job, tree);
   treeMigrate(tree, nodes);
-  if (nodes.some((n) => n.id === me)) treeMergeSuggestions(tree, me, treeSuggestionsFrom(profile, me, nodes));
+  if (me) treeMergeSuggestions(tree, me, treeSuggestionsFrom(profile, me, nodes));
   Prefs.saveFamilyTree(job.contact, tree);
   Prefs.saveFamilySummary(job.contact, job.id, {
     keys: job.keys,

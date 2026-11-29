@@ -71,7 +71,7 @@ describe('spec 029 people', () => {
     );
     tree.layout.everyone['chat:sarah jones'] = [300, 40];
     const nodes = nodesOf(tree, ['Sarah Jones']);
-    assert.equal(nodes.find((n) => n.id === 'p:sarah').alias, 'chat:sarah jones');
+    assert.deepEqual(nodes.find((n) => n.id === 'p:sarah').aliases, ['chat:sarah jones']);
     assert.equal(treeMigrate(tree, nodes), true);
     // The confirmed friendship wins over the suggestion that now says the same.
     assert.deepEqual(tree.links.map((l) => [l.a, l.word, l.b, l.status]), [['p:sarah', 'friend', 'you', 'confirmed'], ['p:linda', 'mother', 'p:sarah', 'confirmed']]);
@@ -79,6 +79,18 @@ describe('spec 029 people', () => {
     const drawn = treeElements(nodes, tree.links, { mode: 'everyone' }).filter((e) => e.group === 'edges' && !e.classes.includes('helper'));
     assert.equal(drawn.length, 2);
     assert.equal(treeMigrate(tree, nodes), false); // nothing left to move
+  });
+
+  it('AC26: what the tree said about an entry moves to the person it is grouped into', () => {
+    const tree = newTree();
+    tree.links.push(link('p:sarah', 'friend', 'you'));
+    tree.layout.family['p:sarah'] = [10, 20];
+    // Sarah grouped under Sally, the more mentioned: the person is p:sally now.
+    const nodes = nodesOf(tree, ['Alex Rivera'], [unit('sally', 'Sally', ['sally', 'sarah'], ['sally', 'sarah'])]);
+    assert.deepEqual(nodes.find((n) => n.id === 'p:sally').aliases, ['p:sarah']);
+    assert.equal(treeMigrate(tree, nodes), true);
+    assert.deepEqual(tree.links.map((l) => [l.a, l.b]), [['p:sally', 'you']]);
+    assert.deepEqual(tree.layout.family, { 'p:sally': [10, 20] });
   });
 
   it('AC27: names from a summary find the right person, or a new one', () => {
@@ -155,8 +167,10 @@ describe('spec 029 editing', () => {
     assert.deepEqual(sarahs.map((l) => [l.a, l.status]), [['x:george', 'confirmed']]);
     // Sarah's suggestion, as the page still held it, denied: the confirmed link stays.
     TreeEdit.deny(tree, { ...fromSarah, a: 'x:george' });
-    assert.ok(tree.links.some((l) => l.b === 'p:sarah' && l.status === 'denied'));
-    assert.equal(tree.links.filter((l) => l.b === 'p:sarah').length, 1);
+    assert.deepEqual(tree.links.filter((l) => l.b === 'p:sarah').map((l) => [l.a, l.word, l.status]), [['x:george', 'father', 'confirmed']]);
+    // Taking the confirmed one out is what removes it, kept as denied (AC30).
+    TreeEdit.deny(tree, tree.links.find((l) => l.b === 'p:sarah'));
+    assert.deepEqual(tree.links.filter((l) => l.b === 'p:sarah').map((l) => [l.a, l.word, l.status]), [['x:george', 'father', 'denied']]);
   });
 
   it('AC28: a family word can be approved about the other person instead', () => {

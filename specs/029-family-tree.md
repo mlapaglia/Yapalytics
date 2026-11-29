@@ -87,12 +87,15 @@ local model's context, and names alone are unreliable: people write "mom", "Mom"
   added by hand, relationships ("a is the <word> of b") and where people were placed.
 - **R18** The tree's people are You, the others in the chat, the confirmed people, and
   people added by hand or named by a relationship. A confirmed person named like a chat
-  member is that member, and keeps what the tree said about the member.
+  member is that member, and keeps what the tree said about the member. A person keeps
+  what the tree said about them when their names are regrouped (a person's id is their
+  most mentioned name, so grouping Sarah under Sally moves Sarah's links to Sally).
 - **R19** Relationships come from the user, from summaries (suggestions about the
-  people in the tree when the summary ends) and from family words (a suggestion to
+  people as the curation has them when the summary ends) and from family words (a suggestion to
   You for a person with no relationship yet). Suggestions are approved (or approved
   about the other person instead) or denied; denied ones aren't suggested again. When
-  two links come to say the same thing, the decision is kept over a suggestion.
+  two links come to say the same thing, the decision is kept over a suggestion, and
+  denying the suggestion leaves the decision.
 - **R20** The Family view draws family relationships and pets as a layered tree;
   Everyone also draws friends, coworkers, roommates, neighbors and others, beside it.
   Adding one of those in Family switches to Everyone and says why.
@@ -194,10 +197,12 @@ Each one is checked by at least one test that names it.
   of Rex". These are the words a summary may answer with.
 - **AC26** The tree has You, the chat's others, confirmed people, people added by hand
   and new names. A confirmed Sarah is chat member Sarah Jones, and relationships and
-  places saved for Sarah Jones move to her.
+  places saved for Sarah Jones move to her; grouped under Sally later, they move to
+  Sally.
 - **AC27** A summary's relations become suggestions about people by name or nickname,
   or new people; they replace that person's earlier ones, never repeat what the tree
-  says or denied, and never point at someone taken out while the summary ran.
+  says or denied, and never point at someone taken out or regrouped away while the
+  summary ran.
 - **AC28** A person found as "mom" with no relationship yet gets "is the mother of You"
   suggested, which can be approved about the other person instead.
 - **AC29** Approving a suggestion naming someone new adds them, in every link that names

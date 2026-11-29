@@ -198,10 +198,11 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
  * LM Studio with one model loaded at `context` tokens. Chat requests for notes get
  * `notes(body)`, the ones for the profile (their schema has "summary") get a profile.
  * `hold` (a promise) delays chat reply number `holdAt` (the first). Returns the chat
- * request bodies.
+ * request bodies, with `answered`: how many have been answered.
  */
 async function fakeLmStudio(page, { context = 32768, hold = null, holdAt = 1, profileText = null } = {}) {
   const chats = [];
+  chats.answered = 0; // chat requests answered (or given up on by the page)
   await page.route(`${LMSTUDIO}/**`, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -219,13 +220,19 @@ async function fakeLmStudio(page, { context = 32768, hold = null, holdAt = 1, pr
       ? { summary: 'Linda is your mom. She retired and moved to the lake.', relationship: 'Your mother', details: [{ date: days[0], detail: 'Retired from teaching' }, { date: '1999-01-01', detail: 'Out of range' }], relations: [{ relation: 'mother', to: 'You', date: days[0], evidence: 'Calls about the lake house' }, { relation: 'grandmother', to: 'Sarah', date: '', evidence: 'Sarah says hi to grandma' }, { relation: 'wife', to: 'George', date: '', evidence: '' }], unsure: '' }
       : { relationship: 'Your mother', facts: [{ date: days[0], fact: 'Retired from teaching' }], connections: [], tone: 'warm', unsure: '' };
     const text = profile && profileText ? profileText : JSON.stringify(content);
-    return route.fulfill({ headers: CORS, json: { choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 120 } } });
+    try {
+      await route.fulfill({ headers: CORS, json: { choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 120 } } });
+    } catch (e) {
+      // The page gave up on the request (a summary stopped): nothing to answer.
+    } finally {
+      chats.answered++;
+    }
   });
   return chats;
 }
 
-/** Messages a minute apart on `days` days (a day apart), `perDay` each, mom mentioned in the middle of each day. */
-function momChat(days, perDay = 60) {
+/** Messages a minute apart on `days` days (a day apart), `perDay` each, mom mentioned in the middle of each day, then `extra` lines. */
+function momChat(days, perDay = 60, extra = []) {
   const lines = [];
   for (let d = 0; d < days; d++) {
     for (let i = 0; i < perDay; i++) {
@@ -234,7 +241,7 @@ function momChat(days, perDay = 60) {
       lines.push(`${1 + Math.floor(d / 28)}/${1 + (d % 28)}/22, ${String(8 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')} - ${who}: ${body}`);
     }
   }
-  lines.push('6/1/22, 09:00 - Alex Rivera: sarah says hi to grandma');
+  lines.push('6/1/22, 09:00 - Alex Rivera: sarah says hi to grandma', ...extra);
   return [{ name: 'WhatsApp Chat with Alex Rivera.txt', mimeType: 'text/plain', buffer: chat(lines) }];
 }
 
@@ -346,8 +353,9 @@ test.describe('spec 029 family tree: the Family tab', () => {
     await page.getByRole('button', { name: 'Forget these summaries' }).click();
     await expect(sarah.getByRole('button', { name: 'Summarize' })).toBeVisible();
     release();
-    // The held reply comes back to a stopped summary: nothing is saved.
-    await page.waitForTimeout(300);
+    // The held reply is answered, to a summary that has stopped: nothing is saved.
+    await expect.poll(() => chats.answered).toBe(3);
+    await expect.poll(() => page.evaluate(() => ({ waiting: FamilyTab.queue.length, outcome: [...FamilyTab.logs.values()].find((l) => l.label === 'Sarah').outcome }))).toEqual({ waiting: 0, outcome: 'stopped' });
     expect(chats.length).toBe(3);
     expect(await page.evaluate(() => localStorage.getItem('yapa-family-summaries'))).toBeNull();
     await expect(page.locator('#familyPeople .family-sum')).toHaveCount(0);
@@ -480,6 +488,35 @@ test.describe('spec 029 family tree: the Tree view', () => {
     const links = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('yapa-family-tree')).convos)[0].links);
     const toSarah = links.filter((l) => l.word === 'grandmother');
     expect(toSarah.map((l) => l.b)).toEqual(['new:sarah']); // a new name now, not the person taken out
+    expect(links.some((l) => l.a === 'p:sarah' || l.b === 'p:sarah')).toBe(false);
+  });
+
+  test('AC27: a summary that ends while names are regrouped links to the people as they are then', async ({ page }) => {
+    let release;
+    const hold = new Promise((r) => { release = r; });
+    await fakeLmStudio(page, { hold });
+    await loadFiles(page, momChat(2, 60, ['6/2/22, 09:00 - Alex Rivera: sarah and nana are coming', '6/3/22, 09:00 - Alex Rivera: sarah again']));
+    await pickConversation(page);
+    await openFamily(page);
+    await row(page, 'Mom').getByRole('button', { name: '✓ Name' }).click();
+    await row(page, 'Sarah').locator('.family-pick').check();
+    await row(page, 'Nana').locator('.family-pick').check();
+    await page.click('#familyBulk [data-act="group"]');
+    const people = section(page, 'People');
+    await expect(row(page, 'Sarah', people).locator('.family-parts .chip')).toHaveCount(2);
+    await page.click('#familyDone');
+    await card(page, 'Mom').getByRole('button', { name: 'Summarize' }).click();
+    await expect(card(page, 'Mom').locator('.family-progress-text')).toContainText('Reading part 1');
+    // While it waits: Sarah, the group's most mentioned name, is taken out and isn't a name.
+    // Nana stays, now a person of her own. The summary ends with the dialog still open.
+    await openFamily(page);
+    await row(page, 'Sarah', people).getByRole('button', { name: 'Take Sarah out of Sarah' }).click();
+    await row(page, 'Sarah', people).getByRole('button', { name: 'Not a name' }).click();
+    await expect(row(page, 'Nana', people)).toBeVisible();
+    release();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('yapa-family-summaries') || '')).toContain('Linda is your mom.');
+    const links = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('yapa-family-tree')).convos)[0].links);
+    expect(links.filter((l) => l.word === 'grandmother').map((l) => [l.a, l.b])).toEqual([['p:mom', 'new:sarah']]);
     expect(links.some((l) => l.a === 'p:sarah' || l.b === 'p:sarah')).toBe(false);
   });
 

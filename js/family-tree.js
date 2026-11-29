@@ -147,20 +147,24 @@ const treeSlug = (name) => String(name).trim().toLowerCase().replace(/\s+/g, ' '
  * The tree's people: You, `chat` (the others in the conversation, by name), the
  * confirmed `people` (curateNames units), the tree's extras and the new people its
  * links name. A confirmed person whose words include a chat member's first name is that
- * member: `alias` is the id the member has on their own ("chat:sarah jones"), which
- * treeMigrate moves the tree's links and places from. Returns
- * [{ id, name, kind: 'you'|'chat'|'person'|'extra'|'new', unit, chat, alias }].
+ * member. A person's `aliases` are the ids the tree may still hold for them: the
+ * member's own ("chat:sarah jones") and their other entries' ("p:sarah" once Sarah is
+ * grouped under Sally, the more mentioned). treeMigrate moves links and places from
+ * those. Returns [{ id, name, kind: 'you'|'chat'|'person'|'extra'|'new', unit, chat, aliases }].
  */
 function treeNodes({ people = [], chat = [], tree }) {
   const nodes = [{ id: 'you', name: 'You', kind: 'you' }];
   const taken = new Map(); // chat member -> the person who is them
-  const persons = people.map((u) => ({ id: `p:${u.id}`, name: u.label, kind: 'person', unit: u, chat: false }));
+  const persons = people.map((u) => ({
+    id: `p:${u.id}`, name: u.label, kind: 'person', unit: u, chat: false,
+    aliases: u.keys.filter((k) => k !== u.id).map((k) => `p:${k}`),
+  }));
   for (const name of chat) {
     const first = treeSlug(name).split(' ')[0];
     const p = persons.find((x) => !x.chat && x.unit.words.includes(first));
     if (p) {
       p.chat = true;
-      p.alias = `chat:${treeSlug(name)}`;
+      p.aliases.push(`chat:${treeSlug(name)}`);
       taken.set(name, p);
     }
   }
@@ -217,12 +221,12 @@ function treeDedupe(tree) {
 }
 
 /**
- * A chat member confirmed as a person (treeNodes' `alias`) keeps what the tree said
- * about them: their links and places move from the member's id to the person's.
- * Returns true when something moved (the tree should be saved).
+ * A person keeps what the tree said about them under another id (treeNodes' `aliases`:
+ * a chat member confirmed as them, an entry grouped into them): links and places move
+ * to the person's id. Returns true when something moved (the tree should be saved).
  */
 function treeMigrate(tree, nodes) {
-  const to = new Map(nodes.filter((n) => n.alias).map((n) => [n.alias, n.id]));
+  const to = new Map(nodes.flatMap((n) => (n.aliases || []).map((a) => [a, n.id])));
   let moved = false;
   for (const l of tree.links) {
     for (const end of ['a', 'b']) {
@@ -345,9 +349,17 @@ const TreeEdit = {
     return k;
   },
 
-  /** Turn a suggestion down, or take a relationship out: kept as denied so it isn't suggested again. */
+  /**
+   * Turn a suggestion down, or take a relationship out: kept as denied so it isn't
+   * suggested again. Turning down a suggestion the tree already has confirmed leaves the
+   * confirmed one (only taking it out removes it).
+   */
   deny(tree, link) {
     const k = treeKey(link);
+    if (link.status === 'suggested' && tree.links.some((l) => l.status === 'confirmed' && treeKey(l) === k)) {
+      tree.links = tree.links.filter((l) => !(l.status === 'suggested' && treeKey(l) === k));
+      return;
+    }
     tree.links = tree.links.filter((l) => treeKey(l) !== k);
     tree.links.push({ ...link, status: 'denied' });
   },
