@@ -5,8 +5,9 @@ import { loadApp, makeMessage, messageLib } from '../helpers/load.mjs';
 const lib = messageLib();
 const {
   aggregateContent, signaturePhrases, buildDocFreq, conversationTerms, insideJokes, distinctiveWords,
-  languageOf, wordsOf, languageSummary, otherLanguageConversations,
+  languageOf, wordsOf, languageSummary, otherLanguageConversations, phraseRegex,
 } = loadApp([
+  'phraseRegex',
   'aggregateContent', 'signaturePhrases', 'buildDocFreq', 'conversationTerms', 'insideJokes', 'distinctiveWords',
   'languageOf', 'wordsOf', 'languageSummary', 'otherLanguageConversations',
 ]);
@@ -44,6 +45,24 @@ describe('spec 019 language patterns', () => {
     const p = phrasesFor(b.msgs());
     assert.ok(p.alex.includes('no way dude'), JSON.stringify(p));
     assert.ok(!p.You.includes('no way dude'));
+  });
+
+  it('AC20: no phrase crosses a comma, as a signature phrase or an inside joke', () => {
+    const b = builder();
+    chatter(b);
+    for (let d = 0; d < 10; d++) { b.say(d, 10, 0, 'in a meeting, will reply after'); b.say(d, 11, 0, 'sorry (in a meeting) 😂 call me'); b.say(d, 12, 0, 'a well-known spot, see-you-soon'); }
+    const crosses = (p) => /meeting will|will in|meeting call|meeting sorry|well known|see you soon/.test(p);
+    const sig = phrasesFor(b.msgs()).alex;
+    assert.ok(sig.length, 'alex has signature phrases');
+    assert.ok(!sig.some(crosses), JSON.stringify(sig));
+    assert.ok(sig.some((p) => p.startsWith('will reply')), JSON.stringify(sig));
+    // Each one is found by the Word tracker, as its chip asks (R5).
+    for (const p of sig) assert.ok(b.msgs().some((m) => phraseRegex(p).test(m.b)), p);
+    const msgs = b.msgs();
+    const terms = conversationTerms(msgs, buildDocFreq(msgs));
+    const phrases = [...terms.phrases.keys()];
+    assert.ok(phrases.includes('in a meeting'), JSON.stringify(phrases));
+    assert.ok(!phrases.some(crosses), JSON.stringify(phrases));
   });
 
   it('AC2: a phrase used 10 times, all on one day, isn’t a signature phrase', () => {

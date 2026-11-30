@@ -51,6 +51,38 @@ function phrasesOf(words) {
   return out;
 }
 
+/** Anything in a message that isn't a word or a space: what can end a phrase (R1). */
+const PHRASE_MARK_RE = /[^\p{L}\p{N}'\s]/u;
+
+/**
+ * The phrases (phrasesOf) of a message's `text`: words with only spaces between them, so
+ * never across punctuation or emoji ("in a meeting, will reply" has "a meeting" and "will
+ * reply", not "meeting will"), as the Word tracker finds them (phraseRegex). `words` is
+ * wordsOf(text): the text isn't split into words again (spec 014 AC13), each word is
+ * found in it in turn to see what's between.
+ */
+function phrasesOfText(text, words) {
+  if (!PHRASE_MARK_RE.test(text) && !text.includes("'")) return phrasesOf(words);
+  const lower = text.toLowerCase().replace(/[‘’ʼ]/g, "'"); // as wordsOf reads it
+  const out = [];
+  let run = [];
+  let at = 0;
+  const flush = () => {
+    if (run.length > 1) for (const p of phrasesOf(run)) out.push(p);
+    run = [];
+  };
+  for (const w of words) {
+    const i = lower.indexOf(w, at);
+    if (i >= 0) {
+      if (at && /\S/.test(lower.slice(at, i))) flush();
+      at = i + w.length;
+    }
+    run.push(w);
+  }
+  flush();
+  return out;
+}
+
 /**
  * Who gets a column of signature phrases (R4), from a cheap pass that doesn't read text.
  * One 1-on-1 (every message in one conversation that isn't a group): you and them. One
@@ -246,7 +278,7 @@ function countPatterns(C, r, text, plain, who, lastBy) {
   if (who) {
     const id = who(r);
     const person = id && C.phrases.who.get(id);
-    for (const p of phrasesOf(plain)) {
+    for (const p of phrasesOfText(text, plain)) {
       countPhrase(C.phrases.all, p);
       if (person) countPhrase(person, p, r.d);
     }
@@ -454,14 +486,17 @@ function* conversationTermsSteps(msgs, docFreq = null) {
     if (!r.b || r.f & T_REACTION) continue;
     const all = wordsOf(r.b);
     for (const w of all) if (isToken(w)) add(words, w, r);
-    if (docFreq) plain.push([r, r.f & T_LINK ? wordsOf(r.b.replace(URL_RE, ' ')) : all]);
+    if (docFreq) {
+      const text = r.f & T_LINK ? r.b.replace(URL_RE, ' ') : r.b;
+      plain.push([r, text, r.f & T_LINK ? wordsOf(text) : all]);
+    }
   }
   if (docFreq) {
     const rare = (w) => w.length >= 3 && (docFreq.df.get(w) || 0) <= JOKE_MAX_DF;
     done = msgs.length;
-    for (const [r, ws] of plain) {
+    for (const [r, text, ws] of plain) {
       if (++done % STEP_MSGS === 0) yield done / steps;
-      for (const p of phrasesOf(ws)) if (p.split(' ').some(rare)) add(phrases, p, r);
+      for (const p of phrasesOfText(text, ws)) if (p.split(' ').some(rare)) add(phrases, p, r);
     }
   }
   return { group, words, phrases };

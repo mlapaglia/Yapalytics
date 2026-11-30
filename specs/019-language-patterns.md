@@ -32,7 +32,9 @@ conversation is half in Spanish.
 
 - **R1** A phrase is 2 or 3 words in a row from one message (`tokensOf`, links taken
   out), with at least one word that isn't a filler word (`STOPWORDS`). Phrases don't
-  cross messages.
+  cross messages, and their words have only spaces between them: punctuation, emoji or
+  any other mark ends a phrase. "in a meeting, will reply" has "a meeting" and "will
+  reply" but not "meeting will". That's how the Word tracker finds a phrase (R5).
 - **R2** A person's signature phrases are the phrases they use at least 5 times, on at
   least 3 different days, ranked by how much more they use them than everyone else in
   the selection: the weighted log-odds ratio with an informative Dirichlet prior
@@ -272,6 +274,10 @@ which several languages use.
   all five.
 - **AC19** Year in review gives the same numbers as before, and its `aggregateContent`
   call doesn't count phrases.
+- **AC20** "in a meeting, will reply after" sent on 10 days gives no phrase across the
+  comma ("a meeting will"), as a signature phrase or an inside joke; "will reply after"
+  is one. Brackets, emoji and hyphens end phrases the same way, and the Word tracker
+  finds every signature phrase (R5).
 
 ## Open questions
 

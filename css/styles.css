@@ -1223,3 +1223,138 @@ table.apps-table td.apps-cell { min-width: 110px; }
 @media (max-width: 560px) {
   .react-top li { flex-wrap: wrap; }
 }
+
+/* Family tree: names a conversation mentions, and curating them */
+.family-dlg { width: min(720px, calc(100vw - 32px)); }
+/* Only the results scroll, so the header and Search again stay in view. */
+.family-dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+.family-status { margin: 16px 0 0; font-variant-numeric: tabular-nums; }
+.family-status p { margin: 0 0 8px; }
+.family-status .meter { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.family-status .meter i { display: block; width: 0; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.1s linear; }
+.family-results { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-top: 12px; }
+.family-summary { margin: 0 0 10px; }
+.family-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.family-filter { flex: 1 1 200px; width: auto; min-width: 0; }
+.family-add { display: flex; gap: 6px; flex: 1 1 240px; min-width: 0; }
+.family-add input { flex: 1 1 0; width: auto; min-width: 0; }
+.family-note { margin: 6px 0 0; min-height: 1.2em; color: var(--muted); font-size: 12.5px; }
+.family-note:empty { min-height: 0; margin: 0; }
+/* What's ticked stays in view while the list scrolls. */
+.family-bulk { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.family-bulk[hidden] { display: none; }
+.family-bulk > span { margin-right: auto; font-weight: 600; }
+.family-section .profile-h { margin: 18px 0 4px; }
+.family-everyday > summary, .family-removed > summary { cursor: pointer; }
+.family-everyday > summary .profile-h, .family-removed > summary .profile-h { display: inline; }
+.family-everyday > .sub { margin: 4px 0 0; }
+.family-list { list-style: none; margin: 0; padding: 0; }
+.family-row, .family-suggestion { border-bottom: 1px solid var(--border); }
+.family-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 2px; }
+.family-suggestion .chip { margin-left: 4px; padding: 1px 8px; font-size: 11.5px; }
+.family-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 7px 2px; }
+.family-pick { flex: none; margin: 0; }
+.family-toggle { flex: none; width: 20px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.family-toggle:hover { color: var(--text); }
+.family-name { font-weight: 600; overflow-wrap: anywhere; }
+.family-row.confirmed .family-name { color: var(--text); }
+.family-rename { width: 180px; padding: 3px 8px; font-weight: 600; }
+.family-line .chip { padding: 1px 8px; font-size: 11.5px; }
+.family-meta { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.family-acts { display: flex; gap: 4px; margin-left: auto; }
+.family-parts, .family-forms, .family-detail { padding-left: 52px; }
+.family-parts { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px; }
+.family-parts .chip, .family-split .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font-size: 12px; }
+.family-forms { margin: -4px 0 8px; color: var(--text-2); font-size: 12.5px; overflow-wrap: anywhere; }
+.family-split { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 12.5px; }
+.family-samples { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.family-samples li { padding: 3px 0; overflow-wrap: anywhere; }
+.family-samples .phrase-quote { font-size: inherit; }
+.family-day { font-size: 12.5px; }
+.family-who { color: var(--muted); }
+@media (max-width: 560px) {
+  .family-acts { margin-left: 52px; }
+  .family-parts, .family-forms, .family-detail { padding-left: 24px; }
+}
+.family-foot-acts { display: flex; gap: 6px; }
+
+/* The Family tab: confirmed people and their summaries */
+.family-tab-note { margin: 0 0 12px; color: var(--text-2); }
+.family-people { display: grid; gap: 12px; }
+.family-person { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.family-person header { align-items: center; margin-bottom: 4px; }
+.family-person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.family-person h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.family-person-head .chip { align-self: center; padding: 1px 8px; font-size: 11.5px; }
+.family-also { margin: 0 0 6px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.family-progress { margin: 8px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.family-progress p { margin: 0 0 6px; }
+.family-progress .meter { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.family-progress .meter i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.2s linear; }
+.family-sum { margin-top: 8px; }
+.family-sum > p { margin: 0 0 8px; }
+.family-rel { font-weight: 600; }
+.family-details { margin: 4px 0 8px; font-size: 13.5px; }
+.family-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; }
+.family-conn .chip b { font-weight: 600; }
+.family-unsure { font-size: 13px; }
+.family-tab-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; }
+.family-tab-foot .mood-note { margin: 0; flex: 1 1 320px; }
+.family-person-acts { display: flex; gap: 6px; }
+
+/* The Family tab's debug log */
+.family-debug-dlg { width: min(960px, calc(100vw - 32px)); }
+.family-debug-dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+.family-debug-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px; font-size: 13px; }
+.family-debug-run { margin: 0 0 10px; }
+.family-debug-setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 0 0 12px; }
+.family-debug-setup dt { color: var(--muted); }
+.family-debug-setup dd { margin: 0; overflow-wrap: anywhere; }
+.family-debug-calls { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.family-debug-calls > li { border-bottom: 1px solid var(--border); padding: 6px 2px; }
+.family-debug-calls > li > details > summary { cursor: pointer; overflow-wrap: anywhere; }
+.family-debug-call { padding: 4px 0 4px 16px; }
+.family-debug-call h4 { margin: 10px 0 4px; font-size: 13px; }
+.family-debug-meta { margin: 0 0 4px; color: var(--text-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.family-debug-text { margin: 4px 0; }
+.family-debug-text > summary { cursor: pointer; }
+.family-debug-text pre { max-height: 360px; overflow: auto; margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.family-tl-head { margin: 4px 0 2px; font-size: 13px; }
+.family-tl-head .muted { font-size: 12px; }
+.family-tl { height: 170px; margin-bottom: 8px; }
+
+/* The Family tab's Tree view */
+.family-head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.family-tree-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+.family-tree-bar .check { padding: 0; }
+.family-tree-tools { display: flex; gap: 4px; margin-left: auto; }
+.family-tree-hint { margin: -4px 0 8px; color: var(--muted); font-size: 12.5px; }
+.family-tree-hint:empty { display: none; }
+.family-tree-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; }
+.family-tree-graph { position: relative; height: 560px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.family-tree-loading { margin: 0; padding: 20px; }
+.family-tree-side { display: grid; gap: 12px; max-height: 560px; overflow-y: auto; font-size: 13px; }
+.family-tree-box { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.family-tree-box .profile-h { margin: 0 0 6px; font-size: 14px; }
+.family-tree-kind, .family-tree-rel { margin: 0 0 6px; }
+.family-tree-rel { font-weight: 600; }
+.family-tree-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.family-tree-item { display: grid; gap: 3px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.family-tree-item:last-child { border-bottom: 0; }
+.family-tree-item.suggested .family-tree-sentence { font-style: italic; }
+.family-tree-item.picked { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 6px; padding-inline: 6px; }
+.family-tree-sentence { font-weight: 600; overflow-wrap: anywhere; }
+.family-tree-src { font-size: 12px; overflow-wrap: anywhere; }
+.family-tree-why { display: block; color: var(--text-2); }
+.family-tree-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.family-tree-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.family-tree-add select { width: auto; max-width: 100%; flex: 1 1 90px; min-width: 0; }
+.family-tree-person { display: flex; gap: 6px; margin-top: 8px; }
+.family-tree-person input { flex: 1 1 0; width: auto; min-width: 0; }
+.family-tree-note { margin: 4px 0 0; color: var(--error); font-size: 12px; }
+.family-tree-note:empty { display: none; }
+@media (max-width: 800px) {
+  .family-tree-main { grid-template-columns: minmax(0, 1fr); }
+  .family-tree-graph { height: 420px; }
+  .family-tree-side { max-height: none; }
+}

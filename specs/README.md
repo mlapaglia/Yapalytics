@@ -59,3 +59,4 @@ see, changes what data leaves the browser, or takes more than a day to build.
 | [026 Exporting stats as CSV](026-stats-export.md) | Draft: built, awaiting review |
 | [027 Counting reactions](027-reactions.md) | Approved: built ([#39](https://github.com/mlapaglia/Yapalytics/pull/39)) |
 | [028 Counting words without freezing the page](028-responsive-words-tab.md) | Implemented ([#42](https://github.com/mlapaglia/Yapalytics/pull/42)) |
+| [029 Family tree](029-family-tree.md) | Draft: built, awaiting review ([#44](https://github.com/mlapaglia/Yapalytics/pull/44)) |
